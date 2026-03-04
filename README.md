@@ -1,6 +1,6 @@
 # Hassarr Media Requests
 
-** **Full dislosure: Vibe-Coded** **
+** **Full disclosure: Vibe-Coded** **
 
 
 Home Assistant custom integration to request Movies and TV shows via:
