@@ -1,7 +1,6 @@
 # Hassarr Media Requests
 
-** **Full dislosure: Vibe-Coded with GPT5. 
-Originally forked from: TegridyTate/Hassarr, but completely wiped and built from scratch.** **
+** **Full dislosure: Vibe-Coded** **
 
 
 Home Assistant custom integration to request Movies and TV shows via:
