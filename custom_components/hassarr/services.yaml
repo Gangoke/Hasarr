@@ -1,6 +1,6 @@
 request_media:
   name: Request media
-  description: Request via Overseerr or directly to Sonarr/Radarr (chosen at setup). Fires hassarr_request_complete / hassarr_request_failed events.
+  description: Request via Seerr or directly to Sonarr/Radarr (chosen at setup). Fires hassarr_request_complete / hassarr_request_failed events.
   fields:
     query:
       required: true
@@ -26,28 +26,28 @@ request_media:
       default: false
       selector:
         boolean: {}
-      description: Overseerr backend only.
-    overseerr_server_id:
+      description: Seerr backend only.
+    seerr_server_id:
       required: false
       selector:
         number:
           min: 1
           mode: box
-      description: Overseerr service/instance ID to target.
-    overseerr_profile_id:
+      description: Seerr service/instance ID to target.
+    seerr_profile_id:
       required: false
       selector:
         number:
           min: 1
           mode: box
-      description: Overseerr profile ID (Radarr for movies, Sonarr for TV).
-    overseerr_user_id:
+      description: Seerr profile ID (Radarr for movies, Sonarr for TV).
+    seerr_user_id:
       required: false
       selector:
         number:
           min: 1
           mode: box
-      description: Overseerr user ID to request on behalf of. If omitted, uses the current select entity.
+      description: Seerr user ID to request on behalf of. If omitted, uses the current select entity.
     quality_profile_id:
       required: false
       selector:

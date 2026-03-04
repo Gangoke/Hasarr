@@ -12,14 +12,14 @@ from .const import (
     DOMAIN,
     STORAGE_CLIENT,
     STORAGE_BACKEND,
-    CONF_OVERSEERR_SERVER_ID,
-    CONF_OVERSEERR_SERVER_ID_RADARR,
-    CONF_OVERSEERR_SERVER_ID_SONARR,
-    CONF_OVERSEERR_PROFILE_ID_MOVIE,
-    CONF_OVERSEERR_PROFILE_ID_TV,
-    CONF_OVERSEERR_USER_ID,
+    CONF_SEERR_SERVER_ID,
+    CONF_SEERR_SERVER_ID_RADARR,
+    CONF_SEERR_SERVER_ID_SONARR,
+    CONF_SEERR_PROFILE_ID_MOVIE,
+    CONF_SEERR_PROFILE_ID_TV,
+    CONF_SEERR_USER_ID,
 )
-from .api_common import OverseerrClient
+from .api_common import SeerrClient, ApiError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ class BaseOvsrSelect(SelectEntity):
         self,
         hass: HomeAssistant,
         entry: ConfigEntry,
-        client: OverseerrClient,
+        client: SeerrClient,
         selected: dict[str, Any],
         registry: dict[str, "BaseOvsrSelect"],
     ) -> None:
@@ -87,7 +87,7 @@ class BaseOvsrSelect(SelectEntity):
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry.entry_id)},
-            name="Hassarr (Overseerr)",
+            name="Hassarr (Seerr)",
             manufacturer="Hassarr",
         )
 
@@ -111,7 +111,7 @@ class RadarrServerSelect(BaseOvsrSelect):
         servers = []
         try:
             servers = await self.client.list_radarr()
-        except Exception as e:  # noqa: BLE001
+        except ApiError as e:  # noqa: BLE001
             _LOGGER.debug("Failed to list Radarr servers: %s", e)
         self._label_to_value = {"- Not set -": None}
         for s in servers or []:
@@ -122,10 +122,10 @@ class RadarrServerSelect(BaseOvsrSelect):
 
         cur = (
             self.selected.get("radarr_server_id")
-            or self.entry.options.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-            or self.entry.data.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-            or self.entry.options.get(CONF_OVERSEERR_SERVER_ID)
-            or self.entry.data.get(CONF_OVERSEERR_SERVER_ID)
+            or self.entry.options.get(CONF_SEERR_SERVER_ID_RADARR)
+            or self.entry.data.get(CONF_SEERR_SERVER_ID_RADARR)
+            or self.entry.options.get(CONF_SEERR_SERVER_ID)
+            or self.entry.data.get(CONF_SEERR_SERVER_ID)
         )
         if cur is not None:
             self._current_id = int(cur)
@@ -172,7 +172,7 @@ class SonarrServerSelect(BaseOvsrSelect):
         servers = []
         try:
             servers = await self.client.list_sonarr()
-        except Exception as e:  # noqa: BLE001
+        except ApiError as e:  # noqa: BLE001
             _LOGGER.debug("Failed to list Sonarr servers: %s", e)
         self._label_to_value = {"- Not set -": None}
         for s in servers or []:
@@ -183,10 +183,10 @@ class SonarrServerSelect(BaseOvsrSelect):
 
         cur = (
             self.selected.get("sonarr_server_id")
-            or self.entry.options.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-            or self.entry.data.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-            or self.entry.options.get(CONF_OVERSEERR_SERVER_ID)
-            or self.entry.data.get(CONF_OVERSEERR_SERVER_ID)
+            or self.entry.options.get(CONF_SEERR_SERVER_ID_SONARR)
+            or self.entry.data.get(CONF_SEERR_SERVER_ID_SONARR)
+            or self.entry.options.get(CONF_SEERR_SERVER_ID)
+            or self.entry.data.get(CONF_SEERR_SERVER_ID)
         )
         if cur is not None:
             self._current_id = int(cur)
@@ -236,7 +236,7 @@ class MovieProfileSelect(BaseOvsrSelect):
             try:
                 details = await self.client.get_radarr_details(int(radarr_id))
                 profiles = details.get("profiles") or []
-            except Exception as e:  # noqa: BLE001
+            except ApiError as e:  # noqa: BLE001
                 _LOGGER.debug("Failed to fetch Radarr details for %s: %s", radarr_id, e)
         for p in profiles:
             labels[str(p.get("name"))] = int(p.get("id"))
@@ -244,8 +244,8 @@ class MovieProfileSelect(BaseOvsrSelect):
 
         cur = (
             self.selected.get("movie_profile_id")
-            or self.entry.options.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
-            or self.entry.data.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
+            or self.entry.options.get(CONF_SEERR_PROFILE_ID_MOVIE)
+            or self.entry.data.get(CONF_SEERR_PROFILE_ID_MOVIE)
         )
         if cur is not None:
             self._current_id = int(cur)
@@ -278,7 +278,7 @@ class TvProfileSelect(BaseOvsrSelect):
             try:
                 details = await self.client.get_sonarr_details(int(sonarr_id))
                 profiles = details.get("profiles") or []
-            except Exception as e:  # noqa: BLE001
+            except ApiError as e:  # noqa: BLE001
                 _LOGGER.debug("Failed to fetch Sonarr details for %s: %s", sonarr_id, e)
         for p in profiles:
             labels[str(p.get("name"))] = int(p.get("id"))
@@ -286,8 +286,8 @@ class TvProfileSelect(BaseOvsrSelect):
 
         cur = (
             self.selected.get("tv_profile_id")
-            or self.entry.options.get(CONF_OVERSEERR_PROFILE_ID_TV)
-            or self.entry.data.get(CONF_OVERSEERR_PROFILE_ID_TV)
+            or self.entry.options.get(CONF_SEERR_PROFILE_ID_TV)
+            or self.entry.data.get(CONF_SEERR_PROFILE_ID_TV)
         )
         if cur is not None:
             self._current_id = int(cur)
@@ -297,16 +297,16 @@ class TvProfileSelect(BaseOvsrSelect):
         self.selected["tv_profile_id"] = self._current_id
 
 
-class OverseerrUserSelect(BaseOvsrSelect):
-    key = "overseerr_user"
+class SeerrUserSelect(BaseOvsrSelect):
+    key = "seerr_user"
 
     @property
     def name(self) -> str:
-        return "Hassarr Overseerr User"
+        return "Hassarr Seerr User"
 
     @property
     def unique_id(self) -> str:
-        return f"{self.entry.entry_id}-overseerr-user"
+        return f"{self.entry.entry_id}-seerr-user"
 
     @property
     def icon(self) -> str:
@@ -329,8 +329,8 @@ class OverseerrUserSelect(BaseOvsrSelect):
         users = []
         try:
             users = await self.client.list_users()
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.debug("Failed to list Overseerr users: %s", e)
+        except ApiError as e:  # noqa: BLE001
+            _LOGGER.debug("Failed to list Seerr users: %s", e)
         labels: dict[str, Optional[int]] = {"- Not set -": None}
         for u in users or []:
             uid = u.get("id")
@@ -341,8 +341,8 @@ class OverseerrUserSelect(BaseOvsrSelect):
 
         cur = (
             self.selected.get("user_id")
-            or self.entry.options.get(CONF_OVERSEERR_USER_ID)
-            or self.entry.data.get(CONF_OVERSEERR_USER_ID)
+            or self.entry.options.get(CONF_SEERR_USER_ID)
+            or self.entry.data.get(CONF_SEERR_USER_ID)
         )
         if cur is not None:
             self._current_id = int(cur)
@@ -419,7 +419,7 @@ class ArrRadarrRootSelect(ArrBaseSelect):
         roots = []
         try:
             roots = await radarr.list_root_folders()
-        except Exception:  # noqa: BLE001
+        except ApiError:  # noqa: BLE001
             roots = []
         self._label_to_value = {r.get("path"): r.get("path") for r in roots}
         cur = self.selected.get("radarr_root")
@@ -454,7 +454,7 @@ class ArrRadarrQualityProfileSelect(ArrBaseSelect):
         profs = []
         try:
             profs = await radarr.list_quality_profiles()
-        except Exception:  # noqa: BLE001
+        except ApiError:  # noqa: BLE001
             profs = []
         self._label_to_value = {p.get("name"): int(p.get("id")) for p in profs}
         cur = self.selected.get("radarr_quality_profile_id")
@@ -488,7 +488,7 @@ class ArrSonarrRootSelect(ArrBaseSelect):
         roots = []
         try:
             roots = await sonarr.list_root_folders()
-        except Exception:  # noqa: BLE001
+        except ApiError:  # noqa: BLE001
             roots = []
         self._label_to_value = {r.get("path"): r.get("path") for r in roots}
         cur = self.selected.get("sonarr_root")
@@ -522,7 +522,7 @@ class ArrSonarrQualityProfileSelect(ArrBaseSelect):
         profs = []
         try:
             profs = await sonarr.list_quality_profiles()
-        except Exception:  # noqa: BLE001
+        except ApiError:  # noqa: BLE001
             profs = []
         self._label_to_value = {p.get("name"): int(p.get("id")) for p in profs}
         cur = self.selected.get("sonarr_quality_profile_id")
@@ -599,7 +599,7 @@ class DefaultTvSeasonsSelect(SelectEntity):
         # Group under the entry's device, with backend-specific naming
         store = self.hass.data[DOMAIN][self.entry.entry_id]
         backend = store.get(STORAGE_BACKEND)
-        name = "Hassarr (Overseerr)" if backend == "overseerr" else "Hassarr (Sonarr/Radarr)"
+        name = "Hassarr (Seerr)" if backend == "seerr" else "Hassarr (Sonarr/Radarr)"
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry.entry_id)},
             name=name,
@@ -630,8 +630,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         async_add_entities(entities, True)
         return
 
-    # Default to Overseerr branch
-    client: OverseerrClient = store[STORAGE_CLIENT]
+    # Default to Seerr branch
+    client: SeerrClient = store[STORAGE_CLIENT]
     selected = store.setdefault(
         "ovsr_selected",
         {
@@ -647,7 +647,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     sonarr_server = SonarrServerSelect(hass, entry, client, selected, registry)
     movie_profile = MovieProfileSelect(hass, entry, client, selected, registry)
     tv_profile = TvProfileSelect(hass, entry, client, selected, registry)
-    user_select = OverseerrUserSelect(hass, entry, client, selected, registry)
+    user_select = SeerrUserSelect(hass, entry, client, selected, registry)
     registry[radarr_server.key] = radarr_server
     registry[sonarr_server.key] = sonarr_server
     registry[movie_profile.key] = movie_profile

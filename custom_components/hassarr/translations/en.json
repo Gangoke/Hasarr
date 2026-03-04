@@ -3,42 +3,42 @@
     "step": {
       "user": {
         "title": "Hassarr - Choose Backend",
-        "description": "Use Overseerr or Sonarr/Radarr?",
+        "description": "Use Seerr or Sonarr/Radarr?",
         "data": {"backend": "Backend"},
         "data_options": {
           "backend": {
-            "overseerr": "Overseerr",
+            "seerr": "Seerr",
             "arr": "Radarr/Sonarr"
           }
         }
       },
       "ovsr_creds": {
-        "title": "Overseerr - URL & API Key",
+        "title": "Seerr - URL & API Key",
         "description": "",
         "data": {
-          "base_url": "Overseerr URL",
-          "api_key": "Overseerr API Key"
+          "base_url": "Seerr URL",
+          "api_key": "Seerr API Key"
         }
       },
       "ovsr_select_servers": {
-        "title": "Overseerr - Default *arr Servers",
+        "title": "Seerr - Default *arr Servers",
         "description": "Servers to use when none specified.",
         "data": {
-          "overseerr_radarr_server_id": "Overseerr Default Radarr Server",
-          "overseerr_sonarr_server_id": "Overseerr Default Sonarr Server"
+          "seerr_radarr_server_id": "Seerr Default Radarr Server",
+          "seerr_sonarr_server_id": "Seerr Default Sonarr Server"
         }
       },
       "ovsr_select_profiles": {
-        "title": "Overseerr - Default Profile",
+        "title": "Seerr - Default Profile",
         "description": "Profile to use when none specified.",
         "data": {
-          "overseerr_profile_id_movie": "Overseerr Default Movie Profile",
-          "overseerr_profile_id_tv": "Overseerr Default TV Profile",
-          "overseerr_user_id": "Overseerr Request User (optional)"
+          "seerr_profile_id_movie": "Seerr Default Movie Profile",
+          "seerr_profile_id_tv": "Seerr Default TV Profile",
+          "seerr_user_id": "Seerr Request User (optional)"
         }
       },
       "ovsr_tv_seasons": {
-        "title": "Overseerr - Default TV Seasons",
+        "title": "Seerr - Default TV Seasons",
         "description": "TV seasons to download when none specified.",
         "data": {
           "default_tv_seasons": "Seasons"
@@ -93,22 +93,26 @@
     "error": {
       "cannot_connect": "Cannot connect or invalid settings.",
   "invalid_url": "The provided URL is invalid.",
-  "overseerr_choices_missing": "Server and/or profiles not found. Please configure your Overseerr server"
+  "seerr_choices_missing": "Server and/or profiles not found. Please configure your Seerr server"
+    },
+    "abort": {
+      "already_configured": "This server is already configured.",
+      "invalid_state": "Invalid configuration state. Please restart the setup."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Media Request Options",
-        "description": "Set default TV seasons, Overseerr defaults, and manage ARR profile presets.",
+        "description": "Set default TV seasons, Seerr defaults, and manage ARR profile presets.",
         "data": {
           "default_tv_seasons": "Default TV seasons",
           "presets_json": "Presets JSON",
-          "overseerr_radarr_server_id": "Overseerr Radarr server",
-          "overseerr_sonarr_server_id": "Overseerr Sonarr server",
-          "overseerr_profile_id_movie": "Overseerr movie profile",
-          "overseerr_profile_id_tv": "Overseerr TV profile",
-          "overseerr_user_id": "Overseerr request user"
+          "seerr_radarr_server_id": "Seerr Radarr server",
+          "seerr_sonarr_server_id": "Seerr Sonarr server",
+          "seerr_profile_id_movie": "Seerr movie profile",
+          "seerr_profile_id_tv": "Seerr TV profile",
+          "seerr_user_id": "Seerr request user"
         },
         "data_options": {
           "default_tv_seasons": {
@@ -131,7 +135,7 @@
   "selector": {
     "backend": {
       "options": {
-        "overseerr": "Overseerr",
+        "seerr": "Seerr",
         "arr": "Radarr/Sonarr"
       }
     },

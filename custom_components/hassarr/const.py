@@ -8,23 +8,23 @@ EVENT_REQUEST_COMPLETE = f"{DOMAIN}_request_complete"
 EVENT_REQUEST_FAILED = f"{DOMAIN}_request_failed"
 
 # Backend selection
-CONF_BACKEND = "backend"  # "overseerr" | "arr"
+CONF_BACKEND = "backend"  # "seerr" | "arr"
 
-# Overseerr config
+# Seerr config
 CONF_BASE_URL = "base_url"
 CONF_API_KEY = "api_key"
 
-# Overseerr extra defaults
-CONF_OVERSEERR_SERVER_ID = "overseerr_server_id"              # int or None (legacy)
-CONF_OVERSEERR_SERVER_ID_RADARR = "overseerr_radarr_server_id"  # int or None
-CONF_OVERSEERR_SERVER_ID_SONARR = "overseerr_sonarr_server_id"  # int or None
-CONF_OVERSEERR_PROFILE_ID_MOVIE = "overseerr_profile_id_movie"  # int or None
-CONF_OVERSEERR_PROFILE_ID_TV = "overseerr_profile_id_tv"        # int or None
-CONF_OVERSEERR_USER_ID = "overseerr_user_id"                    # int or None
+# Seerr extra defaults
+CONF_SEERR_SERVER_ID = "seerr_server_id"              # int or None (legacy)
+CONF_SEERR_SERVER_ID_RADARR = "seerr_radarr_server_id"  # int or None
+CONF_SEERR_SERVER_ID_SONARR = "seerr_sonarr_server_id"  # int or None
+CONF_SEERR_PROFILE_ID_MOVIE = "seerr_profile_id_movie"  # int or None
+CONF_SEERR_PROFILE_ID_TV = "seerr_profile_id_tv"        # int or None
+CONF_SEERR_USER_ID = "seerr_user_id"                    # int or None
 
-# Service-call overrides for Overseerr
-CONF_OVERSEERR_SERVER_ID_OVERRIDE = "overseerr_server_id"
-CONF_OVERSEERR_PROFILE_ID_OVERRIDE = "overseerr_profile_id"
+# Service-call overrides for Seerr
+CONF_SEERR_SERVER_ID_OVERRIDE = "seerr_server_id"
+CONF_SEERR_PROFILE_ID_OVERRIDE = "seerr_profile_id"
 
 # ARR defaults (used if backend == "arr")
 CONF_RADARR_URL = "radarr_url"

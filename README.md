@@ -5,15 +5,15 @@ Originally forked from: TegridyTate/Hassarr, but completely wiped and built from
 
 
 Home Assistant custom integration to request Movies and TV shows via:
-- Overseerr backend (requests go to Overseerr which talks to your Arr apps)
+- Seerr backend (requests go to Seerr which talks to your Arr apps)
 - Direct Arr backend (requests go straight to Radarr/Sonarr)
 
 It fetches servers/roots/profiles from your backend and exposes them as Select entities. Service calls use those entities as defaults, so you can change behavior on the fly without editing YAML.
 
 ## Features
-- Two* backends: Overseerr or Direct Arr (Sonarr+Radarr) (*Jellyfin to come)
+- Two* backends: Seerr or Direct Arr (Sonarr+Radarr)
 - Auto-fetch and expose choices as Select entities:
-  - Overseerr: default Radarr/Sonarr server, default Movie/TV profiles
+  - Seerr: default Radarr/Sonarr server, default Movie/TV profiles
   - Arr: default Radarr/Sonarr root folders, default quality profiles
 - Default TV Seasons as a Select entity (Season 1 or All)
 - “Backend in use” sensor (informational)
@@ -29,14 +29,14 @@ It fetches servers/roots/profiles from your backend and exposes them as Select e
 ## Configuration (Add Integration)
 Pick one backend per entry. Each backend uses a 4-step guided setup.
 
-Overseerr backend:
+Seerr backend:
 1) Base URL & API Key
 2) Default Server
-   - Overseerr Radarr Default Server
-   - Overseerr Sonarr Default Server
+   - Seerr Radarr Default Server
+   - Seerr Sonarr Default Server
 3) Default Profile
-   - Overseerr Default Movie Profile
-   - Overseerr Default TV Profile
+   - Seerr Default Movie Profile
+   - Seerr Default TV Profile
 4) Default TV Season
    - Season 1 or All Seasons
 
@@ -47,12 +47,12 @@ Arr backend (direct Sonarr/Radarr):
 4) Default TV Season (Season 1 or All)
 
 After setup, entities are created under a device named:
-- “Hassarr (Overseerr)” or
+- “Hassarr (Seerr)” or
 - “Hassarr (Sonarr/Radarr)”
 
 ## Entities
 Select entities (used as service defaults):
-- Overseerr:
+- Seerr:
   - Hassarr Radarr Server (serverId)
   - Hassarr Sonarr Server (serverId)
   - Hassarr Movie Profile (profileId)
@@ -66,7 +66,7 @@ Select entities (used as service defaults):
   - Hassarr Default TV Seasons (season1 | all)
 
 Sensor:
-- Hassarr Backend (overseerr | arr), informational only
+- Hassarr Backend (seerr | arr), informational only
 
 
 ## Service: `hassarr.request_media`
@@ -78,15 +78,15 @@ Fields (see `services.yaml`):
 | query | yes | Title or `tmdb:<id>` |
 | media_type | yes | `movie`, or `tv` |
 | seasons | no | TV only: `all` or list `[1,2]`; omitted = Default TV Seasons Entity |
-| is_4k | no | Overseerr backend only, untested |
-| overseerr_server_id / overseerr_profile_id / overseer_user_id | no | Override defaults (Overseerr backend), default =  Entity |
+| is_4k | no | Seerr backend only, untested |
+| seerr_server_id / seerr_profile_id / overseer_user_id | no | Override defaults (Seerr backend), default =  Entity |
 | quality_profile_id / root_folder_path | no | Override Defaults (ARR backend), default = Entity
 
 
 
 Examples:
 ````yaml
-# Minimal Overseerr movie
+# Minimal Seerr movie
 service: hassarr.request_media
 data:
   query: "Dune (2021)"
