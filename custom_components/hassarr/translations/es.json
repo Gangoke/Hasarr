@@ -3,42 +3,42 @@
     "step": {
       "user": {
         "title": "Elegir backend",
-        "description": "¿Usar Overseerr o Sonarr/Radarr?",
+        "description": "¿Usar Seerr o Sonarr/Radarr?",
         "data": {"backend": "Backend"},
         "data_options": {
           "backend": {
-            "overseerr": "Overseerr",
+            "seerr": "Seerr",
             "arr": "Radarr/Sonarr"
           }
         }
       },
       "ovsr_creds": {
-        "title": "Overseerr - URL y Clave API",
+        "title": "Seerr - URL y Clave API",
         "description": "",
         "data": {
-          "base_url": "URL de Overseerr",
-          "api_key": "Clave API de Overseerr"
+          "base_url": "URL de Seerr",
+          "api_key": "Clave API de Seerr"
         }
       },
       "ovsr_select_servers": {
-        "title": "Overseerr - Servidores *arr predeterminados",
+        "title": "Seerr - Servidores *arr predeterminados",
         "description": "Servidores a usar cuando no se especifique ninguno.",
         "data": {
-          "overseerr_radarr_server_id": "Servidor Radarr predeterminado de Overseerr",
-          "overseerr_sonarr_server_id": "Servidor Sonarr predeterminado de Overseerr"
+          "seerr_radarr_server_id": "Servidor Radarr predeterminado de Seerr",
+          "seerr_sonarr_server_id": "Servidor Sonarr predeterminado de Seerr"
         }
       },
       "ovsr_select_profiles": {
-        "title": "Overseerr - Perfil predeterminado",
+        "title": "Seerr - Perfil predeterminado",
         "description": "Perfil a usar cuando no se especifique ninguno.",
         "data": {
-          "overseerr_profile_id_movie": "Perfil de película predeterminado de Overseerr",
-          "overseerr_profile_id_tv": "Perfil de TV predeterminado de Overseerr",
-          "overseerr_user_id": "Usuario de solicitud de Overseerr (opcional)"
+          "seerr_profile_id_movie": "Perfil de película predeterminado de Seerr",
+          "seerr_profile_id_tv": "Perfil de TV predeterminado de Seerr",
+          "seerr_user_id": "Usuario de solicitud de Seerr (opcional)"
         }
       },
       "ovsr_tv_seasons": {
-        "title": "Overseerr - Temporada de TV predeterminada",
+        "title": "Seerr - Temporada de TV predeterminada",
         "description": "Temporadas de TV a descargar cuando no se especifique.",
         "data": {
           "default_tv_seasons": "Temporadas"
@@ -93,22 +93,26 @@
     "error": {
       "cannot_connect": "No se puede conectar o configuración inválida.",
   "invalid_url": "La URL proporcionada no es válida.",
-  "overseerr_choices_missing": "Servidor y/o perfiles no encontrados. Por favor configura tu servidor Overseerr"
+  "seerr_choices_missing": "Servidor y/o perfiles no encontrados. Por favor configura tu servidor Seerr"
+    },
+    "abort": {
+      "already_configured": "Este servidor ya está configurado.",
+      "invalid_state": "Estado de configuración inválido. Por favor reinicia la configuración."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Opciones de Solicitud de Medios",
-        "description": "Configura temporadas predeterminadas de TV, valores por defecto de Overseerr y gestiona presets de ARR.",
+        "description": "Configura temporadas predeterminadas de TV, valores por defecto de Seerr y gestiona presets de ARR.",
         "data": {
           "default_tv_seasons": "Temporadas de TV predeterminadas",
           "presets_json": "Presets JSON",
-          "overseerr_radarr_server_id": "Servidor Radarr de Overseerr",
-          "overseerr_sonarr_server_id": "Servidor Sonarr de Overseerr",
-          "overseerr_profile_id_movie": "Perfil de película Overseerr",
-          "overseerr_profile_id_tv": "Perfil de TV Overseerr",
-          "overseerr_user_id": "Usuario de solicitud de Overseerr"
+          "seerr_radarr_server_id": "Servidor Radarr de Seerr",
+          "seerr_sonarr_server_id": "Servidor Sonarr de Seerr",
+          "seerr_profile_id_movie": "Perfil de película Seerr",
+          "seerr_profile_id_tv": "Perfil de TV Seerr",
+          "seerr_user_id": "Usuario de solicitud de Seerr"
         },
         "data_options": {
           "default_tv_seasons": {
@@ -131,7 +135,7 @@
   "selector": {
     "backend": {
       "options": {
-        "overseerr": "Overseerr",
+        "seerr": "Seerr",
         "arr": "Radarr/Sonarr"
       }
     },

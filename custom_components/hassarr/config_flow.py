@@ -21,9 +21,9 @@ from .const import (
     CONF_RADARR_URL, CONF_RADARR_KEY, CONF_RADARR_ROOT, CONF_RADARR_PROFILE,
     CONF_SONARR_URL, CONF_SONARR_KEY, CONF_SONARR_ROOT, CONF_SONARR_PROFILE,
     CONF_PRESETS, CONF_DEFAULT_TV_SEASONS,
-    CONF_OVERSEERR_SERVER_ID, CONF_OVERSEERR_SERVER_ID_RADARR, CONF_OVERSEERR_SERVER_ID_SONARR,
-    CONF_OVERSEERR_PROFILE_ID_MOVIE, CONF_OVERSEERR_PROFILE_ID_TV,
-    CONF_OVERSEERR_USER_ID,
+    CONF_SEERR_SERVER_ID, CONF_SEERR_SERVER_ID_RADARR, CONF_SEERR_SERVER_ID_SONARR,
+    CONF_SEERR_PROFILE_ID_MOVIE, CONF_SEERR_PROFILE_ID_TV,
+    CONF_SEERR_USER_ID,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -32,7 +32,12 @@ URL_RE = re.compile(r"^https?://", re.I)
 
 
 def _valid_url(url: str) -> bool:
-    return bool(URL_RE.match(url.strip()))
+    from urllib.parse import urlparse
+    try:
+        result = urlparse(url.strip())
+        return result.scheme in ("http", "https") and bool(result.netloc)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _safe_host_id(url: str) -> str:
@@ -76,7 +81,7 @@ async def _option_labels(
         2) component.<domain>.<category>.<path>.option.<value>
     
         This supports JSON structures like:
-            { "config": { "step": { "user": { "data_options": { "backend": { "overseerr": "Overseerr" }}}}}}
+            { "config": { "step": { "user": { "data_options": { "backend": { "seerr": "Seerr" }}}}}}
     """
     lang = getattr(getattr(hass, "config", None), "language", None) or "en"
     try:
@@ -97,7 +102,7 @@ async def _option_labels(
 
 
 def _ovsr_user_label(u: dict) -> str:
-    """Pretty label for Overseerr user for dropdowns."""
+    """Pretty label for Seerr user for dropdowns."""
     try:
         # Do not include email for privacy; prefer username/displayName, else fallback to id
         name = u.get("username") or u.get("displayName")
@@ -121,27 +126,27 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: Dict[str, str] = {}
         if user_input is not None:
             sel = user_input[CONF_BACKEND]
-            # Normalize: handle either canonical value ("overseerr"/"arr") or translated label
-            if sel not in ("overseerr", "arr"):
+            # Normalize: handle either canonical value ("seerr"/"arr") or translated label
+            if sel not in ("seerr", "arr"):
                 try:
                     label_to_value = await _option_labels(
                         self.hass,
                         category="config",
                         path="step.user.data_options.backend",
-                        values=["overseerr", "arr"],
+                        values=["seerr", "arr"],
                     )
                     sel = label_to_value.get(sel, sel)
                 except Exception:  # noqa: BLE001
                     pass
             self._backend_choice = sel
-            if self._backend_choice == "overseerr":
+            if self._backend_choice == "seerr":
                 return await self.async_step_ovsr_creds()
             return await self.async_step_arr_backend()
 
         schema = vol.Schema({
-            vol.Required(CONF_BACKEND, default="overseerr"): selector.SelectSelector(
+            vol.Required(CONF_BACKEND, default="seerr"): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=["overseerr", "arr"],
+                    options=["seerr", "arr"],
                     translation_key="backend",
                     mode=selector.SelectSelectorMode.LIST,
                 )
@@ -161,18 +166,18 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not _valid_url(base_url):
                 errors["base"] = "invalid_url"
             else:
-                from .api_common import OverseerrClient
+                from .api_common import SeerrClient
                 session = async_get_clientsession(self.hass)
-                client = OverseerrClient(base_url, api_key, session)
+                client = SeerrClient(base_url, api_key, session)
                 try:
                     if not await client.ping():
                         raise RuntimeError("ping failed")
                     host_id = _safe_host_id(base_url)
-                    await self.async_set_unique_id(f"overseerr:{host_id}")
+                    await self.async_set_unique_id(f"seerr:{host_id}")
                     self._abort_if_unique_id_configured()
                     # Stash and go to server/profile selection
                     self._tmp_data = {
-                        CONF_BACKEND: "overseerr",
+                        CONF_BACKEND: "seerr",
                         CONF_BASE_URL: base_url,
                         CONF_API_KEY: api_key,
                     }
@@ -183,12 +188,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="ovsr_creds", data_schema=schema, errors=errors)
 
     async def async_step_ovsr_select_servers(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "overseerr"
+        if not (self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "seerr"):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         # Fetch servers and default profiles
-        from .api_common import OverseerrClient
+        from .api_common import SeerrClient
         session = async_get_clientsession(self.hass)
-        client = OverseerrClient(self._tmp_data[CONF_BASE_URL], self._tmp_data[CONF_API_KEY], session)
+        client = SeerrClient(self._tmp_data[CONF_BASE_URL], self._tmp_data[CONF_API_KEY], session)
         try:
             radarr = await client.list_radarr()
             sonarr = await client.list_sonarr()
@@ -202,13 +208,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         default_sonarr = _first_or_default(sonarr)
 
         schema = vol.Schema({
-            vol.Required(CONF_OVERSEERR_SERVER_ID_RADARR, default=(str(default_radarr["id"]) if default_radarr else None)): selector.SelectSelector(
+            vol.Required(CONF_SEERR_SERVER_ID_RADARR, default=(str(default_radarr["id"]) if default_radarr else None)): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[{"label": f"{s.get('name','Radarr')} (#{s['id']})", "value": str(s["id"]).strip()} for s in radarr],
                     mode=selector.SelectSelectorMode.LIST,
                 )
             ),
-            vol.Required(CONF_OVERSEERR_SERVER_ID_SONARR, default=(str(default_sonarr["id"]) if default_sonarr else None)): selector.SelectSelector(
+            vol.Required(CONF_SEERR_SERVER_ID_SONARR, default=(str(default_sonarr["id"]) if default_sonarr else None)): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[{"label": f"{s.get('name','Sonarr')} (#{s['id']})", "value": str(s["id"]).strip()} for s in sonarr],
                     mode=selector.SelectSelectorMode.LIST,
@@ -218,20 +224,21 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             self._ovsr_servers = {
-                "radarr": int(user_input[CONF_OVERSEERR_SERVER_ID_RADARR]),
-                "sonarr": int(user_input[CONF_OVERSEERR_SERVER_ID_SONARR]),
+                "radarr": int(user_input[CONF_SEERR_SERVER_ID_RADARR]),
+                "sonarr": int(user_input[CONF_SEERR_SERVER_ID_SONARR]),
             }
             return await self.async_step_ovsr_select_profiles()
 
         return self.async_show_form(step_id="ovsr_select_servers", data_schema=schema, errors=errors)
 
     async def async_step_ovsr_select_profiles(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._ovsr_servers
+        if not (self._tmp_data and self._ovsr_servers):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         # Fetch profiles for chosen servers
-        from .api_common import OverseerrClient
+        from .api_common import SeerrClient
         session = async_get_clientsession(self.hass)
-        client = OverseerrClient(self._tmp_data[CONF_BASE_URL], self._tmp_data[CONF_API_KEY], session)
+        client = SeerrClient(self._tmp_data[CONF_BASE_URL], self._tmp_data[CONF_API_KEY], session)
         movie_profiles: list[dict] = []
         tv_profiles: list[dict] = []
         users: list[dict] = []
@@ -251,19 +258,19 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             users = []
 
         schema = vol.Schema({
-            vol.Required(CONF_OVERSEERR_PROFILE_ID_MOVIE): selector.SelectSelector(
+            vol.Required(CONF_SEERR_PROFILE_ID_MOVIE): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[{"label": p.get("name"), "value": str(p.get("id"))} for p in movie_profiles],
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
-            vol.Required(CONF_OVERSEERR_PROFILE_ID_TV): selector.SelectSelector(
+            vol.Required(CONF_SEERR_PROFILE_ID_TV): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[{"label": p.get("name"), "value": str(p.get("id"))} for p in tv_profiles],
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
-            vol.Optional(CONF_OVERSEERR_USER_ID): selector.SelectSelector(
+            vol.Optional(CONF_SEERR_USER_ID): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[
                         {"label": _ovsr_user_label(u), "value": str(u.get("id"))}
@@ -278,13 +285,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             # Stash for next step (TV seasons)
             data = dict(self._tmp_data)
-            data[CONF_OVERSEERR_SERVER_ID_RADARR] = self._ovsr_servers["radarr"]
-            data[CONF_OVERSEERR_SERVER_ID_SONARR] = self._ovsr_servers["sonarr"]
-            data[CONF_OVERSEERR_PROFILE_ID_MOVIE] = int(user_input[CONF_OVERSEERR_PROFILE_ID_MOVIE])
-            data[CONF_OVERSEERR_PROFILE_ID_TV] = int(user_input[CONF_OVERSEERR_PROFILE_ID_TV])
-            if user_input.get(CONF_OVERSEERR_USER_ID):
+            data[CONF_SEERR_SERVER_ID_RADARR] = self._ovsr_servers["radarr"]
+            data[CONF_SEERR_SERVER_ID_SONARR] = self._ovsr_servers["sonarr"]
+            data[CONF_SEERR_PROFILE_ID_MOVIE] = int(user_input[CONF_SEERR_PROFILE_ID_MOVIE])
+            data[CONF_SEERR_PROFILE_ID_TV] = int(user_input[CONF_SEERR_PROFILE_ID_TV])
+            if user_input.get(CONF_SEERR_USER_ID):
                 try:
-                    data[CONF_OVERSEERR_USER_ID] = int(user_input[CONF_OVERSEERR_USER_ID])
+                    data[CONF_SEERR_USER_ID] = int(user_input[CONF_SEERR_USER_ID])
                 except Exception:  # noqa: BLE001
                     pass
             self._tmp_data = data
@@ -293,7 +300,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="ovsr_select_profiles", data_schema=schema, errors=errors)
 
     async def async_step_ovsr_tv_seasons(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "overseerr"
+        if not (self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "seerr"):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         schema = vol.Schema({
             vol.Required(CONF_DEFAULT_TV_SEASONS, default="season1"): selector.SelectSelector(
@@ -307,7 +315,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data = dict(self._tmp_data)
             data[CONF_DEFAULT_TV_SEASONS] = user_input[CONF_DEFAULT_TV_SEASONS]
-            title = "Hassarr (Overseerr)"
+            title = "Hassarr (Seerr)"
             self._tmp_data = None
             self._ovsr_servers = None
             return self.async_create_entry(title=title, data=data)
@@ -353,7 +361,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="arr_backend", data_schema=schema, errors=errors)
 
     async def async_step_arr_select_roots(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"
+        if not (self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         from .api_common import RadarrClient, SonarrClient
         session = async_get_clientsession(self.hass)
@@ -395,7 +404,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="arr_select_roots", data_schema=schema, errors=errors)
 
     async def async_step_arr_select_profiles(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"
+        if not (self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         from .api_common import RadarrClient, SonarrClient
         session = async_get_clientsession(self.hass)
@@ -437,7 +447,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="arr_select_profiles", data_schema=schema, errors=errors)
 
     async def async_step_arr_tv_seasons(self, user_input: Dict[str, Any] | None = None):
-        assert self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"
+        if not (self._tmp_data and self._tmp_data.get(CONF_BACKEND) == "arr"):
+            return self.async_abort(reason="invalid_state")
         errors: Dict[str, str] = {}
         schema = vol.Schema({
             vol.Required(CONF_DEFAULT_TV_SEASONS, default="season1"): selector.SelectSelector(
@@ -476,11 +487,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         )
 
         ovsr_user_options: dict[str, str] = {}
-        if self.entry.data.get(CONF_BACKEND) == "overseerr":
+        if self.entry.data.get(CONF_BACKEND) == "seerr":
             try:
-                from .api_common import OverseerrClient
+                from .api_common import SeerrClient
                 session = async_get_clientsession(self.hass)
-                client = OverseerrClient(self.entry.data[CONF_BASE_URL], self.entry.data[CONF_API_KEY], session)
+                client = SeerrClient(self.entry.data[CONF_BASE_URL], self.entry.data[CONF_API_KEY], session)
                 if await client.ping():
                     users = await client.list_users()
                     ovsr_user_options = {str(u.get("id")): _ovsr_user_label(u) for u in (users or []) if u.get("id") is not None}
@@ -504,10 +515,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     CONF_PRESETS: data,
                     CONF_DEFAULT_TV_SEASONS: user_input[CONF_DEFAULT_TV_SEASONS],
                 }
-                if self.entry.data.get(CONF_BACKEND) == "overseerr":
-                    uid = user_input.get(CONF_OVERSEERR_USER_ID)
+                if self.entry.data.get(CONF_BACKEND) == "seerr":
+                    uid = user_input.get(CONF_SEERR_USER_ID)
                     if uid:
-                        out[CONF_OVERSEERR_USER_ID] = int(uid)
+                        out[CONF_SEERR_USER_ID] = int(uid)
                 return self.async_create_entry(title="Options", data=out)
             except Exception:  # noqa: BLE001
                 errors["base"] = "invalid_json"
@@ -523,10 +534,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             vol.Required("presets_json", default=json.dumps(current_presets, indent=2) if current_presets else "[]"): str,
         }
 
-        if self.entry.data.get(CONF_BACKEND) == "overseerr" and ovsr_user_options:
-            default_uid = self.entry.options.get(CONF_OVERSEERR_USER_ID) or self.entry.data.get(CONF_OVERSEERR_USER_ID)
+        if self.entry.data.get(CONF_BACKEND) == "seerr" and ovsr_user_options:
+            default_uid = self.entry.options.get(CONF_SEERR_USER_ID) or self.entry.data.get(CONF_SEERR_USER_ID)
             default_uid_str = str(default_uid) if default_uid is not None else ""
-            schema_dict[vol.Optional(CONF_OVERSEERR_USER_ID, default=default_uid_str)] = selector.SelectSelector(
+            schema_dict[vol.Optional(CONF_SEERR_USER_ID, default=default_uid_str)] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[{"label": label, "value": uid} for uid, label in ovsr_user_options.items()],
                     mode=selector.SelectSelectorMode.DROPDOWN,

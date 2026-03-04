@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Optional, Iterable, Type
 import asyncio
 import logging
+import re as _re
 
 from aiohttp import ClientSession, ClientTimeout, ClientError
 from yarl import URL
@@ -11,6 +12,24 @@ _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 15
 RETRY_STATUSES = {502, 503, 504}
+
+_RESP_URL_RE = _re.compile(r"\bhttps?://[^\s\"'>]+", _re.I)
+
+
+def _scrub_response_text(text: str) -> str:
+    """Strip URLs from API error response bodies before embedding in error messages."""
+    try:
+        return _RESP_URL_RE.sub("<url>", text)
+    except Exception:  # noqa: BLE001
+        return "<response>"
+
+
+def _safe_url_for_log(url: URL) -> str:
+    """Return URL string with userinfo stripped, safe for log/error messages."""
+    try:
+        return str(url.with_user(None))
+    except Exception:  # noqa: BLE001
+        return "<url>"
 
 
 class ApiError(Exception):
@@ -21,7 +40,7 @@ class ApiError(Exception):
         self.status = status
 
 
-class OverseerrError(ApiError):
+class SeerrError(ApiError):
     pass
 
 
@@ -56,21 +75,21 @@ class _BaseClient:
                         if attempt <= retry and (status in RETRY_STATUSES):
                             await asyncio.sleep(0.5 * attempt)
                             continue
-                        raise self.ERR_CLS(f"{method} {url} -> {status}: {text[:300]}", status=status)
+                        raise self.ERR_CLS(f"{method} {_safe_url_for_log(url)} -> {status}: {_scrub_response_text(text[:300])}", status=status)
                     ct = resp.headers.get("Content-Type", "")
                     if "application/json" in ct:
                         return await resp.json()
                     return await resp.text()
             except (asyncio.TimeoutError, ClientError) as e:
                 if attempt <= retry:
-                    _LOGGER.debug("Transient error on %s %s (%s), retry %s/%s", method, url, e, attempt, retry)
+                    _LOGGER.debug("Transient error on %s %s (%s), retry %s/%s", method, _safe_url_for_log(url), e, attempt, retry)
                     await asyncio.sleep(0.5 * attempt)
                     continue
-                raise self.ERR_CLS(f"{method} {url} failure: {e}") from e
+                raise self.ERR_CLS(f"{method} {_safe_url_for_log(url)} failure: {e}") from e
 
 
-class OverseerrClient(_BaseClient):
-    ERR_CLS = OverseerrError
+class SeerrClient(_BaseClient):
+    ERR_CLS = SeerrError
 
     async def ping(self) -> bool:
         try:
@@ -86,7 +105,7 @@ class OverseerrClient(_BaseClient):
         return await self._request("GET", "/api/v1/service/sonarr")
 
     async def list_users(self) -> list[dict]:
-        """Return Overseerr users (id, email/name info)."""
+        """Return Seerr users (id, email/name info)."""
         data = await self._request("GET", "/api/v1/user")
         # API returns {page, results, totalResults} or a list depending on version
         if isinstance(data, dict) and "results" in data:
@@ -102,7 +121,7 @@ class OverseerrClient(_BaseClient):
         return await self._request("GET", f"/api/v1/service/sonarr/{sonarr_id}")
 
     async def search(self, query: str) -> list[dict]:
-        # Overseerr requires URL-encoded query (strict: spaces as %20)
+        # Seerr requires URL-encoded query (strict: spaces as %20)
         from urllib.parse import quote
         qs = quote(query, safe="")
         j = await self._request("GET", f"/api/v1/search?query={qs}")
@@ -119,7 +138,7 @@ class OverseerrClient(_BaseClient):
             return "tv"
         if mt in ("movie", "tv"):
             return mt
-        raise OverseerrError("media_type must be 'movie' or 'tv' (or 'show').")
+        raise SeerrError("media_type must be 'movie' or 'tv' (or 'show').")
 
     @staticmethod
     def _best_match(results: list[dict], media_type: str) -> Optional[dict]:
@@ -146,15 +165,15 @@ class OverseerrClient(_BaseClient):
         media_type = self._norm_type(media_type)
         results = await self.search(query)
         if not results:
-            raise OverseerrError(f"No results for '{query}'")
+            raise SeerrError(f"No results for '{query}'")
 
         best = self._best_match(results, media_type)
         if not best:
-            raise OverseerrError(f"No suitable '{media_type}' result for '{query}'")
+            raise SeerrError(f"No suitable '{media_type}' result for '{query}'")
 
         tmdb_id = best.get("id") or best.get("tmdbId") or best.get("tmdb_id")
         if not tmdb_id:
-            raise OverseerrError("Best match is missing a TMDB id.")
+            raise SeerrError("Best match is missing a TMDB id.")
 
         payload: dict[str, Any] = {
             "mediaType": media_type,
@@ -166,7 +185,7 @@ class OverseerrClient(_BaseClient):
         if profile_id is not None:
             payload["profileId"] = int(profile_id)
         if user_id is not None:
-            # Overseerr supports specifying the user requesting the media
+            # Seerr supports specifying the user requesting the media
             payload["userId"] = int(user_id)
         if media_type == "tv":
             if isinstance(seasons, str) and seasons.strip().lower() == "all":

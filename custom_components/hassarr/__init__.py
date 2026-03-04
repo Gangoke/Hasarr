@@ -18,12 +18,12 @@ from .const import (
     SERVICE_REQUEST_MEDIA,
     EVENT_REQUEST_COMPLETE, EVENT_REQUEST_FAILED,
     CONF_BACKEND,
-    # Overseerr
+    # Seerr
     CONF_BASE_URL, CONF_API_KEY,
-    CONF_OVERSEERR_SERVER_ID, CONF_OVERSEERR_PROFILE_ID_MOVIE, CONF_OVERSEERR_PROFILE_ID_TV,
-    CONF_OVERSEERR_SERVER_ID_RADARR, CONF_OVERSEERR_SERVER_ID_SONARR,
-    CONF_OVERSEERR_SERVER_ID_OVERRIDE, CONF_OVERSEERR_PROFILE_ID_OVERRIDE,
-    CONF_OVERSEERR_USER_ID,
+    CONF_SEERR_SERVER_ID, CONF_SEERR_PROFILE_ID_MOVIE, CONF_SEERR_PROFILE_ID_TV,
+    CONF_SEERR_SERVER_ID_RADARR, CONF_SEERR_SERVER_ID_SONARR,
+    CONF_SEERR_SERVER_ID_OVERRIDE, CONF_SEERR_PROFILE_ID_OVERRIDE,
+    CONF_SEERR_USER_ID,
     # options/defaults
     CONF_DEFAULT_TV_SEASONS,
     CONF_QUALITY_PROFILE_ID, CONF_ROOT_FOLDER_PATH,
@@ -32,7 +32,7 @@ from .const import (
     CONF_SONARR_URL, CONF_SONARR_KEY, CONF_SONARR_ROOT, CONF_SONARR_PROFILE,
     STORAGE_BACKEND, STORAGE_CLIENT,
 )
-from .api_common import OverseerrClient, OverseerrError, RadarrClient, SonarrClient, ArrError
+from .api_common import SeerrClient, SeerrError, RadarrClient, SonarrClient, ArrError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,17 +41,17 @@ SEASONS_SCHEMA = vol.Any("all", [cv.positive_int], cv.string)
 
 SERVICE_REQUEST_SCHEMA = vol.Schema(
     {
-        vol.Required("query"): cv.string,
+        vol.Required("query"): vol.All(cv.string, vol.Length(min=1, max=500)),
         vol.Required("media_type"): vol.In(["movie", "tv", "show"]),
         vol.Optional("seasons"): SEASONS_SCHEMA,
         vol.Optional("is_4k", default=False): cv.boolean,
-        # Overseerr overrides
-        vol.Optional(CONF_OVERSEERR_SERVER_ID_OVERRIDE): cv.positive_int,
-        vol.Optional(CONF_OVERSEERR_PROFILE_ID_OVERRIDE): cv.positive_int,
-    vol.Optional(CONF_OVERSEERR_USER_ID): cv.positive_int,
+        # Seerr overrides
+        vol.Optional(CONF_SEERR_SERVER_ID_OVERRIDE): cv.positive_int,
+        vol.Optional(CONF_SEERR_PROFILE_ID_OVERRIDE): cv.positive_int,
+    vol.Optional(CONF_SEERR_USER_ID): cv.positive_int,
         # ARR-only optional overrides:
         vol.Optional(CONF_QUALITY_PROFILE_ID): cv.positive_int,
-        vol.Optional(CONF_ROOT_FOLDER_PATH): cv.string,
+        vol.Optional(CONF_ROOT_FOLDER_PATH): vol.All(cv.string, vol.Length(max=1024)),
     }
 )
 
@@ -79,8 +79,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # noqa: BLE001
         store["default_tv_seasons_mode"] = "season1"
 
-    if backend == "overseerr":
-        client = OverseerrClient(entry.data[CONF_BASE_URL], entry.data[CONF_API_KEY], session)
+    if backend == "seerr":
+        client = SeerrClient(entry.data[CONF_BASE_URL], entry.data[CONF_API_KEY], session)
         store[STORAGE_CLIENT] = client
         # Runtime selections managed by select entities
         ovsr_selected = store.setdefault("ovsr_selected", {
@@ -92,29 +92,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         })
         # Seed from saved config/options so selects show defaults immediately
         ovsr_selected["radarr_server_id"] = _to_int(
-            entry.options.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-            or entry.data.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-            or entry.options.get(CONF_OVERSEERR_SERVER_ID)  # legacy single
-            or entry.data.get(CONF_OVERSEERR_SERVER_ID)
+            entry.options.get(CONF_SEERR_SERVER_ID_RADARR)
+            or entry.data.get(CONF_SEERR_SERVER_ID_RADARR)
+            or entry.options.get(CONF_SEERR_SERVER_ID)  # legacy single
+            or entry.data.get(CONF_SEERR_SERVER_ID)
         )
         ovsr_selected["sonarr_server_id"] = _to_int(
-            entry.options.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-            or entry.data.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-            or entry.options.get(CONF_OVERSEERR_SERVER_ID)  # legacy single
-            or entry.data.get(CONF_OVERSEERR_SERVER_ID)
+            entry.options.get(CONF_SEERR_SERVER_ID_SONARR)
+            or entry.data.get(CONF_SEERR_SERVER_ID_SONARR)
+            or entry.options.get(CONF_SEERR_SERVER_ID)  # legacy single
+            or entry.data.get(CONF_SEERR_SERVER_ID)
         )
         ovsr_selected["movie_profile_id"] = _to_int(
-            entry.options.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
-            or entry.data.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
+            entry.options.get(CONF_SEERR_PROFILE_ID_MOVIE)
+            or entry.data.get(CONF_SEERR_PROFILE_ID_MOVIE)
         )
         ovsr_selected["tv_profile_id"] = _to_int(
-            entry.options.get(CONF_OVERSEERR_PROFILE_ID_TV)
-            or entry.data.get(CONF_OVERSEERR_PROFILE_ID_TV)
+            entry.options.get(CONF_SEERR_PROFILE_ID_TV)
+            or entry.data.get(CONF_SEERR_PROFILE_ID_TV)
         )
-        # Seed Overseerr user from saved config/options if present
+        # Seed Seerr user from saved config/options if present
         ovsr_selected["user_id"] = _to_int(
-            entry.options.get(CONF_OVERSEERR_USER_ID)
-            or entry.data.get(CONF_OVERSEERR_USER_ID)
+            entry.options.get(CONF_SEERR_USER_ID)
+            or entry.data.get(CONF_SEERR_USER_ID)
         )
         hass.data[DOMAIN][entry.entry_id] = store
         await hass.config_entries.async_forward_entry_setups(entry, [Platform.SELECT, Platform.SENSOR])
@@ -158,47 +158,47 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 seasons_param = "all"
 
         try:
-            if backend == "overseerr":
-                client: OverseerrClient = hass.data[DOMAIN][entry.entry_id][STORAGE_CLIENT]
+            if backend == "seerr":
+                client: SeerrClient = hass.data[DOMAIN][entry.entry_id][STORAGE_CLIENT]
                 selected = hass.data[DOMAIN][entry.entry_id].get("ovsr_selected", {})
                 # Choose server by media type with backward-compat fallback
                 if mt == "movie":
                     server_id = (
-                        data.get(CONF_OVERSEERR_SERVER_ID_OVERRIDE)
+                        data.get(CONF_SEERR_SERVER_ID_OVERRIDE)
                         or selected.get("radarr_server_id")
-                        or entry.options.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-                        or entry.data.get(CONF_OVERSEERR_SERVER_ID_RADARR)
-                        or entry.options.get(CONF_OVERSEERR_SERVER_ID)  # legacy
-                        or entry.data.get(CONF_OVERSEERR_SERVER_ID)      # legacy
+                        or entry.options.get(CONF_SEERR_SERVER_ID_RADARR)
+                        or entry.data.get(CONF_SEERR_SERVER_ID_RADARR)
+                        or entry.options.get(CONF_SEERR_SERVER_ID)  # legacy
+                        or entry.data.get(CONF_SEERR_SERVER_ID)      # legacy
                     )
                     profile_id = (
-                        data.get(CONF_OVERSEERR_PROFILE_ID_OVERRIDE)
+                        data.get(CONF_SEERR_PROFILE_ID_OVERRIDE)
                         or selected.get("movie_profile_id")
-                        or entry.options.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
-                        or entry.data.get(CONF_OVERSEERR_PROFILE_ID_MOVIE)
+                        or entry.options.get(CONF_SEERR_PROFILE_ID_MOVIE)
+                        or entry.data.get(CONF_SEERR_PROFILE_ID_MOVIE)
                     )
                 else:
                     server_id = (
-                        data.get(CONF_OVERSEERR_SERVER_ID_OVERRIDE)
+                        data.get(CONF_SEERR_SERVER_ID_OVERRIDE)
                         or selected.get("sonarr_server_id")
-                        or entry.options.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-                        or entry.data.get(CONF_OVERSEERR_SERVER_ID_SONARR)
-                        or entry.options.get(CONF_OVERSEERR_SERVER_ID)  # legacy
-                        or entry.data.get(CONF_OVERSEERR_SERVER_ID)      # legacy
+                        or entry.options.get(CONF_SEERR_SERVER_ID_SONARR)
+                        or entry.data.get(CONF_SEERR_SERVER_ID_SONARR)
+                        or entry.options.get(CONF_SEERR_SERVER_ID)  # legacy
+                        or entry.data.get(CONF_SEERR_SERVER_ID)      # legacy
                     )
                     profile_id = (
-                        data.get(CONF_OVERSEERR_PROFILE_ID_OVERRIDE)
+                        data.get(CONF_SEERR_PROFILE_ID_OVERRIDE)
                         or selected.get("tv_profile_id")
-                        or entry.options.get(CONF_OVERSEERR_PROFILE_ID_TV)
-                        or entry.data.get(CONF_OVERSEERR_PROFILE_ID_TV)
+                        or entry.options.get(CONF_SEERR_PROFILE_ID_TV)
+                        or entry.data.get(CONF_SEERR_PROFILE_ID_TV)
                     )
 
-                # Selected Overseerr user to impersonate: service override > runtime entity > options/data
+                # Selected Seerr user to impersonate: service override > runtime entity > options/data
                 user_id = (
-                    data.get(CONF_OVERSEERR_USER_ID)
+                    data.get(CONF_SEERR_USER_ID)
                     or selected.get("user_id")
-                    or entry.options.get(CONF_OVERSEERR_USER_ID)
-                    or entry.data.get(CONF_OVERSEERR_USER_ID)
+                    or entry.options.get(CONF_SEERR_USER_ID)
+                    or entry.data.get(CONF_SEERR_USER_ID)
                 )
 
                 resp = await client.request_media(
@@ -255,9 +255,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     "tmdb_id": tmdb_id,
                     "response": _minimal_event_subset(resp, backend, mt),
                 })
-            _LOGGER.info("Request processed for %s: %s", mt, data["query"])
-        except (OverseerrError, ArrError) as e:
-            _LOGGER.error("Request failed (%s): %s", type(e).__name__, e)
+            _LOGGER.debug("Request processed for %s: %.100s", mt, data["query"])
+        except (SeerrError, ArrError) as e:
+            _LOGGER.error("Request failed (%s): %s", type(e).__name__, _scrub_error_text(str(e)))
             redacted_query = (data.get("query")[:200] + "…") if isinstance(data.get("query"), str) and len(data.get("query")) > 200 else data.get("query")
             _fire_event(hass, EVENT_REQUEST_FAILED, {
                 "backend": backend,
@@ -265,7 +265,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "query": redacted_query,
                 "error": _scrub_error_text(str(e)),
             })
-            raise HomeAssistantError(str(e)) from e
+            raise HomeAssistantError(_scrub_error_text(str(e))) from e
 
     hass.services.async_register(DOMAIN, SERVICE_REQUEST_MEDIA, _svc_request)
     entry.async_on_unload(entry.add_update_listener(_reload_on_update))
@@ -315,7 +315,7 @@ def _redact_event_payload(value: Any, *, _depth: int = 0) -> Any:
 def _minimal_event_subset(value: Any, backend: str, media_type: str) -> dict[str, Any]:
     """Extract a minimal, non-sensitive subset for event emission.
 
-    - For Overseerr: include id, mediaId, and status (short).
+    - For Seerr: include id, mediaId, and status (short).
     - For Arr: include id (created resource id) if available.
     """
     out: dict[str, Any] = {}
@@ -328,7 +328,7 @@ def _minimal_event_subset(value: Any, backend: str, media_type: str) -> dict[str
             if isinstance(v, int):
                 out["id"] = v
                 break
-        if backend == "overseerr":
+        if backend == "seerr":
             mid = value.get("mediaId")
             if isinstance(mid, int):
                 out["mediaId"] = mid
@@ -413,12 +413,23 @@ def _parse_seasons(seasons_value: Any) -> list[int] | str:
 
             val = _json.loads(seasons_value)
             if isinstance(val, list):
-                return [int(x) for x in val]
-            return [int(val)]
+                parsed = [int(x) for x in val]
+                if any(n < 1 for n in parsed):
+                    raise ValueError(f"Season numbers must be positive integers, got: {parsed}")
+                return parsed
+            n = int(val)
+            if n < 1:
+                raise ValueError(f"Season number must be a positive integer, got: {n}")
+            return [n]
+        except ValueError:
+            raise
         except Exception:  # noqa: BLE001
             # Fallback simple csv
             parts = [p.strip() for p in seasons_value.replace("[", "").replace("]", "").split(",") if p.strip()]
-            return [int(p) for p in parts] if parts else [1]
+            parsed = [int(p) for p in parts] if parts else [1]
+            if any(n < 1 for n in parsed):
+                raise ValueError(f"Season numbers must be positive integers, got: {parsed}")
+            return parsed
     if seasons_value == "all":
         return "all"
     # assume list
@@ -427,7 +438,13 @@ def _parse_seasons(seasons_value: Any) -> list[int] | str:
 
 async def _ensure_tmdb_id_for_movie(radarr: RadarrClient, query: str) -> int:
     if query.lower().startswith("tmdb:"):
-        return int(query.split(":", 1)[1])
+        try:
+            tmdb_id = int(query.split(":", 1)[1])
+        except ValueError as e:
+            raise ArrError(f"Invalid TMDB id in '{query}': must be a positive integer") from e
+        if tmdb_id < 1:
+            raise ArrError(f"Invalid TMDB id in '{query}': must be a positive integer")
+        return tmdb_id
     results = await radarr.lookup(query)
     if not results:
         raise ArrError(f"No Radarr lookup results for '{query}'")
@@ -436,7 +453,13 @@ async def _ensure_tmdb_id_for_movie(radarr: RadarrClient, query: str) -> int:
 
 async def _ensure_tmdb_id_for_series(sonarr: SonarrClient, query: str) -> int:
     if query.lower().startswith("tmdb:"):
-        return int(query.split(":", 1)[1])
+        try:
+            tmdb_id = int(query.split(":", 1)[1])
+        except ValueError as e:
+            raise ArrError(f"Invalid TMDB id in '{query}': must be a positive integer") from e
+        if tmdb_id < 1:
+            raise ArrError(f"Invalid TMDB id in '{query}': must be a positive integer")
+        return tmdb_id
     results = await sonarr.lookup(query)
     if not results:
         raise ArrError(f"No Sonarr lookup results for '{query}'")

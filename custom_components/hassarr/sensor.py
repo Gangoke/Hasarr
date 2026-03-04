@@ -35,6 +35,6 @@ class BackendInfoSensor(SensorEntity):
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
-            name="Hassarr (Overseerr)" if self._backend == "overseerr" else "Hassarr (Sonarr/Radarr)",
+            name="Hassarr (Seerr)" if self._backend == "seerr" else "Hassarr (Sonarr/Radarr)",
             manufacturer="Hassarr",
         )
